@@ -6,7 +6,13 @@
   const mod = (a, n) => ((a % n) + n) % n;
   let phase = 0, frame = 0, pointer = null, lastX = 0;
   const cache = new Map(), nodes = new Map();
-  let height = 0, width = 0, step = 150;
+  let height = 0, width = 0, step = 150, wheelTimer = 0;
+  function snap() {
+    clearTimeout(wheelTimer);
+    if (pointer !== null) return;
+    phase = Math.round(phase);
+    schedule();
+  }
   function asset(index) {
     index = mod(index, files.length);
     if (!cache.has(index)) {
@@ -71,6 +77,7 @@
   }
   root.addEventListener('pointerdown', e=>{
     if(!e.isPrimary || (e.pointerType==='mouse' && e.button!==0)) return;
+    clearTimeout(wheelTimer);
     pointer=e.pointerId;lastX=e.clientX;
     root.setPointerCapture(pointer);root.classList.add('dragging');
   });
@@ -78,19 +85,21 @@
     if(e.pointerId!==pointer)return;
     move(lastX-e.clientX);lastX=e.clientX;
   });
-  function release(e){if(e.pointerId===pointer){pointer=null;root.classList.remove('dragging');}}
+  function release(e){if(e.pointerId===pointer){pointer=null;root.classList.remove('dragging');snap();}}
   root.addEventListener('pointerup',release);
   root.addEventListener('pointercancel',release);
   root.addEventListener('lostpointercapture',release);
   root.addEventListener('wheel',e=>{
-    if(e.ctrlKey)return;
+    if(e.ctrlKey || pointer !== null)return;
     e.preventDefault();
     const unit=e.deltaMode===1?16:e.deltaMode===2?width:1;
     move((Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*unit);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(snap, 120);
   },{passive:false});
   window.addEventListener('keydown',e=>{
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-      e.preventDefault();phase+=e.key==='ArrowRight'?1:-1;schedule();
+      e.preventDefault();clearTimeout(wheelTimer);phase=Math.round(phase)+(e.key==='ArrowRight'?1:-1);schedule();
     }
   });
   new ResizeObserver(schedule).observe(root);
