@@ -17,7 +17,7 @@
     if (pointer !== null) return;
     stopSnap();
     const from = phase, target = Math.round(phase);
-    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 520;
     if (!duration || Math.abs(target-from) < 0.0001) {
       phase = target; schedule(); return;
     }
@@ -25,7 +25,9 @@
     function settle(now) {
       if (start === undefined) start = now;
       const t = Math.min(1, (now-start)/duration);
-      phase = from+(target-from)*(1-Math.pow(1-t, 3));
+      // Gentle start and finish; no overshoot or bounce.
+      const ease = t*t*t*(t*(t*6-15)+10);
+      phase = from+(target-from)*ease;
       schedule();
       if (t < 1) snapFrame = requestAnimationFrame(settle);
       else { phase = target; snapFrame = 0; schedule(); }
