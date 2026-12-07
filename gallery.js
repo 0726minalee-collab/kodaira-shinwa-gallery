@@ -7,11 +7,30 @@
   let phase = 0, frame = 0, pointer = null, lastX = 0;
   const cache = new Map(), nodes = new Map();
   let height = 0, width = 0, step = 150, wheelTimer = 0;
+  let snapFrame = 0;
+  function stopSnap() {
+    cancelAnimationFrame(snapFrame);
+    snapFrame = 0;
+  }
   function snap() {
     clearTimeout(wheelTimer);
     if (pointer !== null) return;
-    phase = Math.round(phase);
-    schedule();
+    stopSnap();
+    const from = phase, target = Math.round(phase);
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200;
+    if (!duration || Math.abs(target-from) < 0.0001) {
+      phase = target; schedule(); return;
+    }
+    let start;
+    function settle(now) {
+      if (start === undefined) start = now;
+      const t = Math.min(1, (now-start)/duration);
+      phase = from+(target-from)*(1-Math.pow(1-t, 3));
+      schedule();
+      if (t < 1) snapFrame = requestAnimationFrame(settle);
+      else { phase = target; snapFrame = 0; schedule(); }
+    }
+    snapFrame = requestAnimationFrame(settle);
   }
   function asset(index) {
     index = mod(index, files.length);
@@ -77,7 +96,7 @@
   }
   root.addEventListener('pointerdown', e=>{
     if(!e.isPrimary || (e.pointerType==='mouse' && e.button!==0)) return;
-    clearTimeout(wheelTimer);
+    clearTimeout(wheelTimer);stopSnap();
     pointer=e.pointerId;lastX=e.clientX;
     root.setPointerCapture(pointer);root.classList.add('dragging');
   });
@@ -91,7 +110,7 @@
   root.addEventListener('lostpointercapture',release);
   root.addEventListener('wheel',e=>{
     if(e.ctrlKey || pointer !== null)return;
-    e.preventDefault();
+    e.preventDefault();stopSnap();
     const unit=e.deltaMode===1?16:e.deltaMode===2?width:1;
     move((Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*unit);
     clearTimeout(wheelTimer);
@@ -99,7 +118,7 @@
   },{passive:false});
   window.addEventListener('keydown',e=>{
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
-      e.preventDefault();clearTimeout(wheelTimer);phase=Math.round(phase)+(e.key==='ArrowRight'?1:-1);schedule();
+      e.preventDefault();clearTimeout(wheelTimer);stopSnap();phase=Math.round(phase)+(e.key==='ArrowRight'?1:-1);schedule();
     }
   });
   new ResizeObserver(schedule).observe(root);
